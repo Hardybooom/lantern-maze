@@ -104,13 +104,31 @@ export function createWorld(rng) {
     const cx = Math.floor(px);
     const cy = Math.floor(py);
     const span = Math.ceil(radius);
+    const litFloors = [];
     for (let y = cy - span; y <= cy + span; y += 1) {
       for (let x = cx - span; x <= cx + span; x += 1) {
         const dx = x + 0.5 - px;
         const dy = y + 0.5 - py;
         if (dx * dx + dy * dy > radius * radius) continue;
         if (y < 0 || y >= grid.length || x < 0 || x >= grid[0].length) continue;
-        if (lineOfSight(px, py, x + 0.5, y + 0.5)) state.explored.add(key2(x, y));
+        if (lineOfSight(px, py, x + 0.5, y + 0.5)) {
+          state.explored.add(key2(x, y));
+          if (grid[y][x] === 0) litFloors.push({ x, y });
+        }
+      }
+    }
+    // The lantern also shows the stone around every lit floor cell: walls
+    // touching lit floor join the map, so corridors read as corridors with
+    // walls rather than paths floating in black.
+    for (const cell of litFloors) {
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const nx = cell.x + dx;
+          const ny = cell.y + dy;
+          if (ny >= 0 && ny < grid.length && nx >= 0 && nx < grid[0].length) {
+            state.explored.add(key2(nx, ny));
+          }
+        }
       }
     }
   }
@@ -405,10 +423,19 @@ export function createWorld(rng) {
     useHint,
     lightRadius,
     exploredShare() {
+      // Share of floor cells explored; revealed wall cells outline the map
+      // but do not count toward the explored percentage.
       let floors = 0;
+      let seen = 0;
       const grid = state.maze.grid;
-      for (const row of grid) for (const cell of row) if (cell === 0) floors += 1;
-      return floors === 0 ? 0 : state.explored.size / floors;
+      for (let y = 0; y < grid.length; y += 1) {
+        for (let x = 0; x < grid[y].length; x += 1) {
+          if (grid[y][x] !== 0) continue;
+          floors += 1;
+          if (state.explored.has(key2(x, y))) seen += 1;
+        }
+      }
+      return floors === 0 ? 0 : seen / floors;
     },
   };
 }

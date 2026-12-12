@@ -60,7 +60,7 @@ export function createRenderer(canvas) {
     const grid = state.maze.grid;
     const cols = grid[0].length;
     const rows = grid.length;
-    const tile = Math.max(30, Math.min(54, Math.floor(Math.min(width / 16.5, height / 11.5))));
+    const tile = Math.max(28, Math.min(48, Math.floor(Math.min(width / 19, height / 13))));
     camera.tile = tile;
     const viewW = width / tile;
     const viewH = height / tile;
@@ -403,18 +403,40 @@ export function createRenderer(canvas) {
     dctx.clearRect(0, 0, width, height);
     dctx.globalCompositeOperation = 'source-over';
     dctx.fillStyle = theme.darkness;
-    dctx.globalAlpha = 0.86;
+    dctx.globalAlpha = 0.84;
     dctx.fillRect(0, 0, width, height);
     dctx.globalAlpha = 1;
+    dctx.globalCompositeOperation = 'destination-out';
+    // Memory light: every explored cell keeps a dim ghost of itself, so the
+    // maze the player has walked stays readable while the dark ahead of the
+    // lantern stays black. The map visibly fills as the run explores.
+    const t = camera.tile;
+    const mx0 = Math.max(0, Math.floor(camera.x) - 1);
+    const my0 = Math.max(0, Math.floor(camera.y) - 1);
+    const mx1 = Math.min(state.maze.grid[0].length - 1, Math.ceil(camera.x + width / t) + 1);
+    const my1 = Math.min(state.maze.grid.length - 1, Math.ceil(camera.y + height / t) + 1);
+    for (let cy = my0; cy <= my1; cy += 1) {
+      for (let cx = mx0; cx <= mx1; cx += 1) {
+        if (!state.explored.has(key2(cx, cy))) continue;
+        const c = toScreen(cx + 0.5, cy + 0.5);
+        const mr = t * 0.95;
+        const mg = dctx.createRadialGradient(c.x, c.y, 1, c.x, c.y, mr);
+        mg.addColorStop(0, 'rgba(0,0,0,0.52)');
+        mg.addColorStop(1, 'rgba(0,0,0,0)');
+        dctx.fillStyle = mg;
+        dctx.beginPath();
+        dctx.arc(c.x, c.y, mr, 0, Math.PI * 2);
+        dctx.fill();
+      }
+    }
     // Punch the lantern's hole, with a living flicker.
     const p = toScreen(state.player.x, state.player.y);
     const flicker = 1 + Math.sin(now * 11) * 0.02 + Math.sin(now * 23 + 1.3) * 0.015;
     const radius = lightTiles * camera.tile * flicker;
-    dctx.globalCompositeOperation = 'destination-out';
-    const hole = dctx.createRadialGradient(p.x, p.y, radius * 0.12, p.x, p.y, radius);
+    const hole = dctx.createRadialGradient(p.x, p.y, radius * 0.1, p.x, p.y, radius);
     hole.addColorStop(0, 'rgba(0,0,0,1)');
-    hole.addColorStop(0.55, 'rgba(0,0,0,0.92)');
-    hole.addColorStop(0.82, 'rgba(0,0,0,0.45)');
+    hole.addColorStop(0.62, 'rgba(0,0,0,0.94)');
+    hole.addColorStop(0.85, 'rgba(0,0,0,0.5)');
     hole.addColorStop(1, 'rgba(0,0,0,0)');
     dctx.fillStyle = hole;
     dctx.beginPath();
@@ -487,8 +509,14 @@ export function createRenderer(canvas) {
     ctx.fillText('MAP', x, y - 10);
     for (let cy = 0; cy < rows; cy += 1) {
       for (let cx = 0; cx < cols; cx += 1) {
-        if (!state.explored.has(key2(cx, cy))) continue;
-        ctx.fillStyle = grid[cy][cx] === 1 ? theme.wallFace : theme.floorA;
+        if (!state.explored.has(key2(cx, cy))) {
+          // Unexplored: a whisper of a cell, so the map reads as a canvas
+          // waiting to be filled rather than empty panel.
+          ctx.fillStyle = 'rgba(255,255,255,0.045)';
+          ctx.fillRect(x + cx * cell, y + cy * cell, cell - 0.5, cell - 0.5);
+          continue;
+        }
+        ctx.fillStyle = grid[cy][cx] === 1 ? theme.wallEdge : theme.floorA;
         ctx.fillRect(x + cx * cell, y + cy * cell, cell - 0.5, cell - 0.5);
       }
     }
@@ -562,12 +590,12 @@ export function createRenderer(canvas) {
     ctx.fillText(state.hasKey ? 'Key: carried' : 'Key: find it', 262, 40);
     // Minimap top-right.
     const mapW = 230;
-    drawMinimap(state, width - mapW - 22, 40, mapW, 190);
+    const mapSize = drawMinimap(state, width - mapW - 22, 40, mapW, 190);
     const share = Math.round(world.exploredShare() * 100);
     ctx.fillStyle = '#cfd0e8';
     ctx.font = '600 11px ' + UI_FONT;
     ctx.textAlign = 'right';
-    ctx.fillText('Explored ' + share + '%', width - 22, 40 + 190 + 26);
+    ctx.fillText('Explored ' + share + '%', width - 22, 40 - 26 + mapSize.h + 18);
     // Goal line under the run panel.
     ctx.textAlign = 'left';
     ctx.fillStyle = 'rgba(242,240,255,0.92)';

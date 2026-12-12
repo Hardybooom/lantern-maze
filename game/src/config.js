@@ -11,8 +11,8 @@ export const PLAYER = {
   startOil: 100,
   oilDrain: 1.55, // oil points per second at level 1; scaled per level
   oilPerFlask: 42,
-  minLight: 1.55, // lantern radius in tiles with an empty tank
-  maxLight: 4.6, // lantern radius in tiles with a full tank
+  minLight: 1.9, // lantern radius in tiles with an empty tank
+  maxLight: 5.5, // lantern radius in tiles with a full tank
   hurtCooldown: 1.4, // seconds of grace after a shadow touches the player
   shadowPenalty: 8, // seconds added to the clock on a shadow touch
 };

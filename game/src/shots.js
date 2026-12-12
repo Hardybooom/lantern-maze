@@ -28,7 +28,10 @@ function walk(world, stopWhen) {
 
 function stagePlay1(world) {
   world.loadLevel(0);
-  const target = Math.floor(world.state.maze.solutionLength * 0.42);
+  // A mid-run frame with a story: the key is carried, most of the maze is
+  // explored, and the player is on the way to the exit.
+  walk(world, (state) => state.hasKey);
+  const target = Math.floor(world.state.maze.solutionLength * 0.78);
   walk(world, (state) => state.steps >= target);
   return { screen: SCREEN_PLAY };
 }
